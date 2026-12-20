@@ -1,0 +1,140 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   KRH DYNAMIC 6-THEME ENGINE (CSS Custom Properties in RGB triplet format)
+   ========================================================================== */
+
+/* 1. cyber-emerald: Deep obsidian dark with neon emerald accents */
+:root,
+[data-theme='cyber-emerald'] {
+  color-scheme: dark;
+  --bg-base: 7 11 14;
+  --bg-surface: 13 19 24;
+  --bg-elevated: 20 29 36;
+  --fg-primary: 241 247 245;
+  --fg-secondary: 164 184 178;
+  --fg-muted: 105 126 120;
+  --border-subtle: 31 46 54;
+  --accent: 16 185 129;
+  --accent-hover: 5 150 105;
+  --accent-fg: 3 19 13;
+}
+
+/* 2. royal-violet: Midnight indigo dark with electric violet accents */
+[data-theme='royal-violet'] {
+  color-scheme: dark;
+  --bg-base: 10 9 20;
+  --bg-surface: 17 15 33;
+  --bg-elevated: 26 23 48;
+  --fg-primary: 245 243 255;
+  --fg-secondary: 181 174 214;
+  --fg-muted: 123 115 163;
+  --border-subtle: 44 39 79;
+  --accent: 139 92 246;
+  --accent-hover: 124 58 237;
+  --accent-fg: 255 255 255;
+}
+
+/* 3. crimson-forge: Carbon dark with esports crimson-red accents */
+[data-theme='crimson-forge'] {
+  color-scheme: dark;
+  --bg-base: 12 10 11;
+  --bg-surface: 20 17 19;
+  --bg-elevated: 31 26 29;
+  --fg-primary: 250 244 245;
+  --fg-secondary: 191 172 175;
+  --fg-muted: 133 114 118;
+  --border-subtle: 52 38 42;
+  --accent: 244 63 94;
+  --accent-hover: 225 29 72;
+  --accent-fg: 255 255 255;
+}
+
+/* 4. ocean-frost: Deep navy dark with ice-cyan accents */
+[data-theme='ocean-frost'] {
+  color-scheme: dark;
+  --bg-base: 6 13 23;
+  --bg-surface: 11 22 38;
+  --bg-elevated: 18 33 56;
+  --fg-primary: 240 249 255;
+  --fg-secondary: 162 190 214;
+  --fg-muted: 103 135 163;
+  --border-subtle: 28 52 84;
+  --accent: 6 182 212;
+  --accent-hover: 8 145 178;
+  --accent-fg: 3 19 26;
+}
+
+/* 5. midnight-gold: Matte charcoal dark with luxury metallic gold accents */
+[data-theme='midnight-gold'] {
+  color-scheme: dark;
+  --bg-base: 13 12 10;
+  --bg-surface: 22 20 17;
+  --bg-elevated: 33 30 25;
+  --fg-primary: 252 249 242;
+  --fg-secondary: 196 186 168;
+  --fg-muted: 138 128 110;
+  --border-subtle: 54 48 38;
+  --accent: 245 158 11;
+  --accent-hover: 217 119 6;
+  --accent-fg: 20 13 2;
+}
+
+/* 6. clean-slate: Crisp high-contrast light professional theme with cobalt blue accents */
+[data-theme='clean-slate'] {
+  color-scheme: light;
+  --bg-base: 245 248 252;
+  --bg-surface: 255 255 255;
+  --bg-elevated: 237 242 249;
+  --fg-primary: 15 23 42;
+  --fg-secondary: 51 65 85;
+  --fg-muted: 100 116 139;
+  --border-subtle: 203 213 225;
+  --accent: 37 99 235;
+  --accent-hover: 29 78 216;
+  --accent-fg: 255 255 255;
+}
+
+@layer base {
+  html {
+    font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: rgb(var(--bg-base));
+    color: rgb(var(--fg-primary));
+    transition: background-color 0.25s ease, color 0.25s ease;
+    overflow-x: hidden;
+  }
+
+  /* Custom subtle scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: rgb(var(--bg-base));
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--border-subtle));
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--fg-muted));
+  }
+}
+
+/* Horizontal showcase carousel utility */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
