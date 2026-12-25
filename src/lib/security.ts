@@ -173,19 +173,35 @@ export function buildSafeStoragePath(folder: string, originalFileName: string): 
 }
 
 /**
- * Generates a URL-friendly slug from title.
+ * Suggests a strict ASCII URL-safe slug (lowercase letters, numbers, hyphens) from an app title.
  */
-export function buildAppSlug(title: string): string {
-  const cleaned = title
+export function suggestUrlSlug(title: string): string {
+  return title
     .toLowerCase()
     .trim()
-    .replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
+    .slice(0, 80);
+}
+
+/**
+ * Generates a guaranteed unique, strict ASCII URL-safe slug from title.
+ */
+export function buildAppSlug(title: string): string {
+  const cleaned = suggestUrlSlug(title).slice(0, 60);
   const suffix = Array.from(crypto.getRandomValues(new Uint8Array(3)))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
   return `${cleaned || 'app'}-${suffix}`;
+}
+
+/**
+ * Returns the canonical KRH OTA Update Manifest API URL for an app slug.
+ */
+export function buildUpdateApiUrl(slug: string): string {
+  const cleanSlug = slug.trim().toLowerCase();
+  return `https://krh-store.netlify.app/api/update/${encodeURIComponent(cleanSlug)}`;
 }
 
 /**
@@ -246,6 +262,11 @@ export function toSafeUserErrorMessage(error: unknown, lang: Language): string {
     return lang === 'ar'
       ? 'هذا البريد الإلكتروني مسجل مسبقاً.'
       : 'An account with this email already exists.';
+  }
+  if (lower.includes('idx_apps_slug_unique') || lower.includes('apps_slug_key')) {
+    return lang === 'ar'
+      ? 'معرّف الرابط (Slug) مستخدم لتطبيق آخر. يرجى اختيار معرّف فريد.'
+      : 'This slug is already in use by another app. Please choose a unique slug.';
   }
   if (lower.includes('reviews_one_per_user_per_app') || lower.includes('duplicate key')) {
     return lang === 'ar'

@@ -60,8 +60,17 @@ export const bugReportFormSchema = z.object({
 
 export const appFormSchema = z.object({
   title: z.string().trim().min(2, 'Title is required (2–120 chars)').max(120),
-  tagline: z.string().trim().min(4, 'Short summary is required').max(220),
-  description: z.string().trim().min(15, 'Full description must be at least 15 characters').max(8000),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(2, 'Slug is required (min 2 chars)')
+    .max(100, 'Slug cannot exceed 100 chars')
+    .regex(/^[a-z0-9-]+$/, 'Slug must contain only lowercase letters, numbers, and hyphens'),
+  tagline: z.string().trim().max(220),
+  short_description: z.string().trim().max(300, 'Short description cannot exceed 300 chars'),
+  target_audience: z.string().trim().max(160, 'Target audience cannot exceed 160 chars'),
+  description: z.string().trim().min(10, 'Full description must be at least 10 characters').max(8000),
   category: z.enum(['Games', 'Apps', 'Tools']),
   file_format: z.enum(['apk', 'exe', 'msi']),
   hosting_mode: z.enum(['storage', 'external']),
@@ -69,6 +78,12 @@ export const appFormSchema = z.object({
   file_size: z.string().trim().min(1, 'File size is required').max(40),
   file_size_bytes: z.number().nonnegative(),
   version: z.string().trim().min(1, 'Version number is required').max(40),
+  version_code: z.number().int().min(1, 'Version code must be an integer >= 1'),
+  min_supported_version_code: z
+    .number()
+    .int()
+    .min(1, 'Minimum supported version code must be >= 1'),
+  force_update: z.boolean(),
   sha256: z
     .string()
     .trim()
@@ -86,6 +101,7 @@ export const appFormSchema = z.object({
 
 export const changelogEntrySchema = z.object({
   version: z.string().trim().min(1, 'Version is required').max(40),
+  version_code: z.number().int().min(1, 'Version code must be >= 1').optional(),
   changelog: z.string().trim().min(4, 'Changelog notes are required').max(2500),
   file_size: z.string().trim().max(40).optional(),
   sha256: z

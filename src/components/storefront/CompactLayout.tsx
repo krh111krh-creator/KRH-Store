@@ -91,6 +91,11 @@ export const CompactLayout: React.FC<LayoutProps> = ({ apps, onQuickDownload }) 
                           <span>•</span>
                           <StarRating value={app.rating_avg} showNumeric />
                         </div>
+                        {(app.short_description || app.tagline || app.description) && (
+                          <p className="mt-1 line-clamp-1 max-w-xs text-[11px] text-fg-secondary">
+                            {app.short_description || app.tagline || app.description}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </td>

@@ -77,7 +77,7 @@ export const BentoLayout: React.FC<LayoutProps> = ({ apps, onQuickDownload }) =>
         <div className="flex flex-1 flex-col justify-between p-6">
           <div>
             <p className="line-clamp-3 text-sm leading-relaxed text-fg-secondary">
-              {spotlight.tagline || spotlight.description}
+              {spotlight.short_description || spotlight.tagline || spotlight.description}
             </p>
 
             {/* Technical Bento Pills */}
@@ -198,7 +198,7 @@ export const BentoLayout: React.FC<LayoutProps> = ({ apps, onQuickDownload }) =>
               </div>
 
               <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-fg-secondary">
-                {app.tagline || app.description}
+                {app.short_description || app.tagline || app.description}
               </p>
             </div>
 

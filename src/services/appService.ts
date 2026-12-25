@@ -10,6 +10,13 @@ import type {
 function normalizeAppRow(raw: AppItem): AppItem {
   return {
     ...raw,
+    slug: (raw.slug ?? '').trim(),
+    tagline: raw.tagline ?? '',
+    short_description: raw.short_description ?? '',
+    target_audience: raw.target_audience ?? '',
+    version_code: Number(raw.version_code ?? 1),
+    min_supported_version_code: Number(raw.min_supported_version_code ?? 1),
+    force_update: Boolean(raw.force_update),
     downloads: Number(raw.downloads ?? 0),
     file_size_bytes: Number(raw.file_size_bytes ?? 0),
     rating_avg: Number(raw.rating_avg ?? 0),
@@ -55,6 +62,7 @@ export async function fetchAppDetailsById(appId: string): Promise<{
       .from('app_versions')
       .select('*')
       .eq('app_id', appId)
+      .order('version_code', { ascending: false })
       .order('released_at', { ascending: false }),
     supabase
       .from('reviews')

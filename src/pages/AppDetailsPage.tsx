@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Loader2,
   AlertCircle,
+  Users,
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -244,6 +245,14 @@ export const AppDetailsPage: React.FC = () => {
                         lang === 'ar' ? 'ar-EG' : 'en-US'
                       )}
                     </span>
+                    {app.target_audience && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/10 px-2.5 py-0.5 font-bold text-accent">
+                        <Users className="h-3.5 w-3.5" />
+                        <span>
+                          {t.targetAudience}: {app.target_audience}
+                        </span>
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -307,12 +316,23 @@ export const AppDetailsPage: React.FC = () => {
 
             {/* Full Description */}
             <section className="rounded-3xl border border-subtle bg-surface p-6 shadow-sm">
-              <h2 className="mb-3 flex items-center gap-2 text-base font-extrabold text-fg">
-                <FileText className="h-5 w-5 text-accent" />
-                <span>{t.descriptionTitle}</span>
-              </h2>
-              {app.tagline && (
-                <p className="mb-3 text-sm font-bold text-accent">{app.tagline}</p>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-fg">
+                  <FileText className="h-5 w-5 text-accent" />
+                  <span>{t.descriptionTitle}</span>
+                </h2>
+                {app.target_audience && (
+                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-subtle bg-elevated px-3 py-1.5 text-xs font-bold text-fg-secondary">
+                    <Users className="h-3.5 w-3.5 text-accent" />
+                    <span className="text-fg-muted">{t.targetAudience}:</span>
+                    <span className="text-fg">{app.target_audience}</span>
+                  </div>
+                )}
+              </div>
+              {(app.short_description || app.tagline) && (
+                <p className="mb-3 text-sm font-bold text-accent">
+                  {app.short_description || app.tagline}
+                </p>
               )}
               <p className="whitespace-pre-line text-sm leading-loose text-fg-secondary">
                 {app.description}

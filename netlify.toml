@@ -7,6 +7,17 @@
 [build.environment]
   NODE_VERSION = "20"
 
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# Centralized OTA Auto-Update Manifest API (must precede SPA fallback)
+[[redirects]]
+  from = "/api/update/:slug"
+  to = "/.netlify/functions/update-manifest?slug=:slug"
+  status = 200
+  force = true
+
 # SPA client-side routing fallback
 [[redirects]]
   from = "/*"

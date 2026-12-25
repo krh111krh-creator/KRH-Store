@@ -14,15 +14,22 @@ import {
   Loader2,
   CheckCircle2,
   FileArchive,
+  Copy,
+  Check,
+  Radio,
+  Users,
 } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useToast } from '../../contexts/ToastContext';
 import { getCategoryLabel } from '../../i18n/translations';
 import { FormatBadge } from '../common/FormatBadge';
 import {
+  buildAppSlug,
+  buildUpdateApiUrl,
   computeFileSha256,
   formatByteSize,
   sanitizeHttpsUrl,
+  suggestUrlSlug,
   toSafeUserErrorMessage,
   validateBinaryFile,
   validateMediaImageFile,
@@ -54,7 +61,10 @@ import type {
 
 interface DraftFormState {
   title: string;
+  slug: string;
   tagline: string;
+  short_description: string;
+  target_audience: string;
   description: string;
   category: AppCategory;
   file_format: FileFormat;
@@ -64,6 +74,9 @@ interface DraftFormState {
   file_size: string;
   file_size_bytes: number;
   version: string;
+  version_code: number;
+  min_supported_version_code: number;
+  force_update: boolean;
   sha256: string;
   icon_url: string;
   icon_storage_path: string | null;
@@ -82,7 +95,10 @@ interface DraftFormState {
 
 const EMPTY_DRAFT: DraftFormState = {
   title: '',
+  slug: '',
   tagline: '',
+  short_description: '',
+  target_audience: '',
   description: '',
   category: 'Apps',
   file_format: 'apk',
@@ -92,6 +108,9 @@ const EMPTY_DRAFT: DraftFormState = {
   file_size: '',
   file_size_bytes: 0,
   version: '1.0.0',
+  version_code: 1,
+  min_supported_version_code: 1,
+  force_update: false,
   sha256: '',
   icon_url: '',
   icon_storage_path: null,
@@ -109,17 +128,19 @@ const EMPTY_DRAFT: DraftFormState = {
 };
 
 export const AppsManagerTab: React.FC = () => {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
 
   const [apps, setApps] = useState<AppItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [copiedApiAppId, setCopiedApiAppId] = useState<string | null>(null);
 
   // Editor Drawer/Modal State
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingApp, setEditingApp] = useState<AppItem | null>(null);
   const [draft, setDraft] = useState<DraftFormState>(EMPTY_DRAFT);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Live Hashing & Upload Progress States
@@ -134,6 +155,7 @@ export const AppsManagerTab: React.FC = () => {
   const [versionsList, setVersionsList] = useState<AppVersion[]>([]);
   const [loadingVersions, setLoadingVersions] = useState(false);
   const [newVerCode, setNewVerCode] = useState('');
+  const [newVerBuildNum, setNewVerBuildNum] = useState<number>(1);
   const [newVerNotes, setNewVerNotes] = useState('');
   const [newVerSize, setNewVerSize] = useState('');
   const [newVerSha, setNewVerSha] = useState('');
@@ -164,24 +186,56 @@ export const AppsManagerTab: React.FC = () => {
     return apps.filter(
       (a) =>
         a.title.toLowerCase().includes(q) ||
+        a.slug.toLowerCase().includes(q) ||
         a.developer.toLowerCase().includes(q) ||
         a.file_format.toLowerCase().includes(q) ||
         a.version.toLowerCase().includes(q)
     );
   }, [apps, search]);
 
+  const handleCopyUpdateApiUrl = async (app: AppItem) => {
+    if (!app.slug) {
+      showToast(
+        lang === 'ar'
+          ? 'هذا التطبيق لا يملك معرّف رابط (Slug) بعد. افتح التعديل لإضافته.'
+          : 'This app does not have a slug yet. Edit the app to set one.',
+        'error'
+      );
+      return;
+    }
+    const apiUrl = buildUpdateApiUrl(app.slug);
+    try {
+      await navigator.clipboard.writeText(apiUrl);
+      setCopiedApiAppId(app.id);
+      showToast(`${t.updateApiCopied} (${apiUrl})`, 'success');
+      window.setTimeout(() => {
+        setCopiedApiAppId((curr) => (curr === app.id ? null : curr));
+      }, 2200);
+    } catch {
+      showToast(
+        lang === 'ar' ? 'تعذر نسخ رابط API إلى الحافظة.' : 'Could not copy API URL to clipboard.',
+        'error'
+      );
+    }
+  };
+
   const openCreateModal = () => {
     setEditingApp(null);
     setDraft(EMPTY_DRAFT);
+    setSlugManuallyEdited(false);
     setBinaryUploadPct(null);
     setEditorOpen(true);
   };
 
   const openEditModal = (app: AppItem) => {
     setEditingApp(app);
+    setSlugManuallyEdited(true);
     setDraft({
       title: app.title,
-      tagline: app.tagline,
+      slug: app.slug || suggestUrlSlug(app.title) || buildAppSlug(app.title),
+      tagline: app.tagline ?? '',
+      short_description: app.short_description || app.tagline || '',
+      target_audience: app.target_audience ?? '',
       description: app.description,
       category: app.category,
       file_format: app.file_format,
@@ -191,10 +245,13 @@ export const AppsManagerTab: React.FC = () => {
       file_size: app.file_size,
       file_size_bytes: app.file_size_bytes,
       version: app.version,
+      version_code: Number(app.version_code ?? 1),
+      min_supported_version_code: Number(app.min_supported_version_code ?? 1),
+      force_update: Boolean(app.force_update),
       sha256: app.sha256,
       icon_url: app.icon_url,
       icon_storage_path: app.icon_storage_path,
-      cover_url: app.cover_url,
+      cover_url: app.cover_url || app.icon_url,
       cover_storage_path: app.cover_storage_path,
       screenshots: [...(app.screenshots ?? [])],
       screenshot_storage_paths: [...(app.screenshot_storage_paths ?? [])],
@@ -401,9 +458,18 @@ export const AppsManagerTab: React.FC = () => {
   const handleSaveApp = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    const resolvedCoverUrl = draft.cover_url.trim() || draft.icon_url.trim();
+    const resolvedShortDesc = draft.short_description.trim();
+    const resolvedTagline = draft.tagline.trim() || resolvedShortDesc.slice(0, 220);
+    const resolvedSlug =
+      draft.slug.trim().toLowerCase() || suggestUrlSlug(draft.title) || buildAppSlug(draft.title);
+
     const parsed = appFormSchema.safeParse({
       title: draft.title,
-      tagline: draft.tagline,
+      slug: resolvedSlug,
+      tagline: resolvedTagline,
+      short_description: resolvedShortDesc,
+      target_audience: draft.target_audience,
       description: draft.description,
       category: draft.category,
       file_format: draft.file_format,
@@ -412,9 +478,12 @@ export const AppsManagerTab: React.FC = () => {
       file_size: draft.file_size,
       file_size_bytes: Number(draft.file_size_bytes || 0),
       version: draft.version,
+      version_code: Number(draft.version_code || 1),
+      min_supported_version_code: Number(draft.min_supported_version_code || 1),
+      force_update: Boolean(draft.force_update),
       sha256: draft.sha256.toLowerCase(),
       icon_url: draft.icon_url,
-      cover_url: draft.cover_url,
+      cover_url: resolvedCoverUrl,
       screenshots: draft.screenshots,
       developer: draft.developer,
       req_os: draft.req_os,
@@ -431,7 +500,6 @@ export const AppsManagerTab: React.FC = () => {
 
     const payload: AppUpsertPayload = {
       ...parsed.data,
-      slug: editingApp?.slug ?? null,
       storage_file_path:
         parsed.data.hosting_mode === 'storage' ? draft.storage_file_path : null,
       icon_storage_path: draft.icon_storage_path,
@@ -518,6 +586,7 @@ export const AppsManagerTab: React.FC = () => {
   const openChangelogManager = async (app: AppItem) => {
     setChangelogApp(app);
     setNewVerCode(app.version);
+    setNewVerBuildNum(Number(app.version_code ?? 1));
     setNewVerSize(app.file_size);
     setNewVerSha(app.sha256);
     setNewVerNotes('');
@@ -538,6 +607,7 @@ export const AppsManagerTab: React.FC = () => {
 
     const parsed = changelogEntrySchema.safeParse({
       version: newVerCode,
+      version_code: Number(newVerBuildNum || 1),
       changelog: newVerNotes,
       file_size: newVerSize,
       sha256: newVerSha,
@@ -553,6 +623,7 @@ export const AppsManagerTab: React.FC = () => {
       const entry = await addAppVersionEntry({
         appId: changelogApp.id,
         version: parsed.data.version,
+        versionCode: parsed.data.version_code,
         changelog: parsed.data.changelog,
         fileSize: parsed.data.file_size,
         sha256: parsed.data.sha256,
@@ -677,9 +748,19 @@ export const AppsManagerTab: React.FC = () => {
                               {app.is_featured && (
                                 <Sparkles className="h-3.5 w-3.5 text-accent" />
                               )}
+                              {app.force_update && (
+                                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-500">
+                                  {lang === 'ar' ? 'تحديث إجباري' : 'Force OTA'}
+                                </span>
+                              )}
                             </div>
-                            <span className="text-[11px] text-fg-muted">
+                            <span className="block text-[11px] text-fg-muted">
                               {getCategoryLabel(app.category, lang)} • {app.developer}
+                              {app.slug ? (
+                                <span dir="ltr" className="ms-1.5 font-mono text-accent/90">
+                                  /{app.slug}
+                                </span>
+                              ) : null}
                             </span>
                           </div>
                         </div>
@@ -695,7 +776,7 @@ export const AppsManagerTab: React.FC = () => {
                       </td>
 
                       <td className="whitespace-nowrap px-3 py-3.5 font-mono text-fg-secondary" dir="ltr">
-                        v{app.version} • {app.file_size}
+                        v{app.version} <span className="text-fg-muted">(#{app.version_code})</span> • {app.file_size}
                       </td>
 
                       <td className="whitespace-nowrap px-3 py-3.5 font-mono font-bold text-fg">
@@ -704,6 +785,24 @@ export const AppsManagerTab: React.FC = () => {
 
                       <td className="whitespace-nowrap px-4 py-3.5 text-end">
                         <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyUpdateApiUrl(app)}
+                            title={
+                              app.slug
+                                ? buildUpdateApiUrl(app.slug)
+                                : t.copyUpdateApi
+                            }
+                            className="inline-flex items-center gap-1 rounded-xl border border-accent/35 bg-accent/10 px-2.5 py-1.5 font-bold text-accent hover:bg-accent hover:text-accent-fg transition-colors"
+                          >
+                            {copiedApiAppId === app.id ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                            <span className="hidden lg:inline">{t.copyUpdateApi}</span>
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => void openChangelogManager(app)}
@@ -793,9 +892,46 @@ export const AppsManagerTab: React.FC = () => {
                     required
                     maxLength={120}
                     value={draft.title}
-                    onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                    onChange={(e) => {
+                      const nextTitle = e.target.value;
+                      setDraft((prev) => ({
+                        ...prev,
+                        title: nextTitle,
+                        slug:
+                          !editingApp && !slugManuallyEdited
+                            ? suggestUrlSlug(nextTitle)
+                            : prev.slug,
+                      }));
+                    }}
                     className="w-full rounded-xl border border-subtle bg-elevated px-3.5 py-2.5 text-sm text-fg focus:border-accent focus:outline-none"
                   />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-fg-secondary">
+                    {t.appSlug} *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    dir="ltr"
+                    maxLength={100}
+                    placeholder="my-awesome-game"
+                    value={draft.slug}
+                    onChange={(e) => {
+                      setSlugManuallyEdited(true);
+                      const cleaned = e.target.value
+                        .toLowerCase()
+                        .replace(/[^a-z0-9-]+/g, '-');
+                      setDraft({ ...draft, slug: cleaned });
+                    }}
+                    className="w-full rounded-xl border border-subtle bg-elevated px-3.5 py-2.5 font-mono text-sm text-fg focus:border-accent focus:outline-none"
+                  />
+                  {draft.slug && (
+                    <p dir="ltr" className="mt-1 truncate font-mono text-[10px] text-accent">
+                      {buildUpdateApiUrl(draft.slug)}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -808,6 +944,25 @@ export const AppsManagerTab: React.FC = () => {
                     maxLength={100}
                     value={draft.developer}
                     onChange={(e) => setDraft({ ...draft, developer: e.target.value })}
+                    className="w-full rounded-xl border border-subtle bg-elevated px-3.5 py-2.5 text-sm text-fg focus:border-accent focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 flex items-center gap-1.5 text-xs font-bold text-fg-secondary">
+                    <Users className="h-3.5 w-3.5 text-accent" />
+                    <span>{t.targetAudience}</span>
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={160}
+                    placeholder={
+                      lang === 'ar'
+                        ? 'مثال: الطلاب، اللاعبون +12، مستخدمو ويندوز المحترفون'
+                        : 'e.g. Students, Gamers 12+, Windows Power Users'
+                    }
+                    value={draft.target_audience}
+                    onChange={(e) => setDraft({ ...draft, target_audience: e.target.value })}
                     className="w-full rounded-xl border border-subtle bg-elevated px-3.5 py-2.5 text-sm text-fg focus:border-accent focus:outline-none"
                   />
                 </div>
@@ -864,16 +1019,95 @@ export const AppsManagerTab: React.FC = () => {
                 </div>
               </div>
 
+              {/* 1b. OTA Auto-Update Configuration */}
+              <div className="rounded-2xl border border-subtle bg-elevated/45 p-4 space-y-4">
+                <div className="flex items-center gap-2 text-xs font-black text-fg">
+                  <Radio className="h-4 w-4 text-accent" />
+                  <span>{t.otaUpdateSection}</span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-fg-secondary">
+                      {t.versionCode} *
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      required
+                      dir="ltr"
+                      value={draft.version_code}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          version_code: Math.max(1, parseInt(e.target.value || '1', 10) || 1),
+                        })
+                      }
+                      className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 font-mono text-sm font-bold text-fg focus:border-accent focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-fg-secondary">
+                      {t.minSupportedVersionCode} *
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      required
+                      dir="ltr"
+                      value={draft.min_supported_version_code}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          min_supported_version_code: Math.max(
+                            1,
+                            parseInt(e.target.value || '1', 10) || 1
+                          ),
+                        })
+                      }
+                      className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 font-mono text-sm font-bold text-fg focus:border-accent focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="flex items-end pb-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs font-extrabold text-amber-500">
+                      <input
+                        type="checkbox"
+                        checked={draft.force_update}
+                        onChange={(e) =>
+                          setDraft({ ...draft, force_update: e.target.checked })
+                        }
+                        className="h-4 w-4 rounded accent-amber-500"
+                      />
+                      <span>{t.forceUpdate}</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="mb-1 block text-xs font-bold text-fg-secondary">
-                  {lang === 'ar' ? 'وصف مختصر (Tagline) *' : 'Short Tagline *'}
+                  {t.shortDescription}
                 </label>
                 <input
                   type="text"
-                  required
-                  maxLength={220}
-                  value={draft.tagline}
-                  onChange={(e) => setDraft({ ...draft, tagline: e.target.value })}
+                  maxLength={300}
+                  placeholder={
+                    lang === 'ar'
+                      ? 'ملخص قصير من جملة أو جملتين يظهر في بطاقات المتجر...'
+                      : 'Concise 1-2 sentence summary displayed on store cards...'
+                  }
+                  value={draft.short_description}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      short_description: e.target.value,
+                      tagline: e.target.value.slice(0, 220),
+                    })
+                  }
                   className="w-full rounded-xl border border-subtle bg-elevated px-3.5 py-2.5 text-sm text-fg focus:border-accent focus:outline-none"
                 />
               </div>
@@ -1117,7 +1351,9 @@ export const AppsManagerTab: React.FC = () => {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-fg-secondary">
-                        {lang === 'ar' ? 'صورة الغلاف العريضة *' : 'Wide Cover Banner *'}
+                        {lang === 'ar'
+                          ? 'صورة الغلاف العريضة (اختياري — تستخدم الأيقونة إن تُركت فارغة)'
+                          : 'Wide Cover Banner (Optional — defaults to Icon if empty)'}
                       </label>
                       <label className="cursor-pointer rounded-lg bg-accent/15 px-2.5 py-1 text-[11px] font-extrabold text-accent hover:bg-accent hover:text-accent-fg">
                         <span>
@@ -1137,7 +1373,6 @@ export const AppsManagerTab: React.FC = () => {
                     </div>
                     <input
                       type="url"
-                      required
                       dir="ltr"
                       placeholder="https://..."
                       value={draft.cover_url}
@@ -1147,13 +1382,13 @@ export const AppsManagerTab: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Up to 6 Screenshots */}
+                {/* Up to 6 Screenshots (Completely Optional) */}
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-bold text-fg-secondary">
                       {lang === 'ar'
-                        ? `لقطات الشاشة (${draft.screenshots.length} / 6)`
-                        : `Screenshots (${draft.screenshots.length} / 6)`}
+                        ? `لقطات الشاشة والمعرض — اختياري (${draft.screenshots.length} / 6)`
+                        : `Gallery / Square Screenshots — Optional (${draft.screenshots.length} / 6)`}
                     </span>
                     {draft.screenshots.length < 6 && (
                       <label className="cursor-pointer rounded-lg bg-accent/15 px-3 py-1 text-[11px] font-extrabold text-accent hover:bg-accent hover:text-accent-fg">
@@ -1353,7 +1588,7 @@ export const AppsManagerTab: React.FC = () => {
               onSubmit={(e) => void handleAddVersion(e)}
               className="mt-4 space-y-3 rounded-2xl border border-subtle bg-elevated/60 p-4"
             >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-fg-secondary">
                     {lang === 'ar' ? 'رقم الإصدار *' : 'Version *'}
@@ -1364,6 +1599,22 @@ export const AppsManagerTab: React.FC = () => {
                     dir="ltr"
                     value={newVerCode}
                     onChange={(e) => setNewVerCode(e.target.value)}
+                    className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 font-mono text-xs text-fg"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-fg-secondary">
+                    {lang === 'ar' ? 'رقم البناء (Code)' : 'Version Code'}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    dir="ltr"
+                    value={newVerBuildNum}
+                    onChange={(e) =>
+                      setNewVerBuildNum(Math.max(1, parseInt(e.target.value || '1', 10) || 1))
+                    }
                     className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 font-mono text-xs text-fg"
                   />
                 </div>

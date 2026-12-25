@@ -80,7 +80,7 @@ export const StorefrontPage: React.FC = () => {
         return false;
       }
       if (q) {
-        const hay = `${app.title} ${app.tagline} ${app.description} ${app.developer} ${app.file_format}`.toLowerCase();
+        const hay = `${app.title} ${app.slug} ${app.short_description} ${app.target_audience} ${app.tagline} ${app.description} ${app.developer} ${app.file_format}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;

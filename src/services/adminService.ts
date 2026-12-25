@@ -190,6 +190,7 @@ export async function createOrUpdateApp(
       await supabase.from('app_versions').insert({
         app_id: created.id,
         version: created.version,
+        version_code: created.version_code ?? 1,
         changelog: cleanLog,
         file_size: created.file_size,
         sha256: created.sha256,
@@ -229,6 +230,7 @@ export async function fetchAppVersionsAdmin(appId: string): Promise<AppVersion[]
     .from('app_versions')
     .select('*')
     .eq('app_id', appId)
+    .order('version_code', { ascending: false })
     .order('released_at', { ascending: false });
 
   if (error) throw error;
@@ -238,6 +240,7 @@ export async function fetchAppVersionsAdmin(appId: string): Promise<AppVersion[]
 export async function addAppVersionEntry(params: {
   appId: string;
   version: string;
+  versionCode?: number;
   changelog: string;
   fileSize?: string;
   sha256?: string;
@@ -247,6 +250,7 @@ export async function addAppVersionEntry(params: {
     .insert({
       app_id: params.appId,
       version: params.version.trim(),
+      version_code: params.versionCode ?? 1,
       changelog: params.changelog.trim(),
       file_size: params.fileSize?.trim() || null,
       sha256: params.sha256?.trim() || null,

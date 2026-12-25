@@ -104,7 +104,7 @@ export const GridLayout: React.FC<LayoutProps> = ({ apps, onQuickDownload }) => 
               </div>
 
               <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-fg-secondary">
-                {app.tagline || app.description}
+                {app.short_description || app.tagline || app.description}
               </p>
 
               {/* Meta Footer */}

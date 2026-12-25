@@ -46,8 +46,10 @@ export interface Profile {
 export interface AppItem {
   id: string;
   title: string;
-  slug: string | null;
+  slug: string;
   tagline: string;
+  short_description: string;
+  target_audience: string;
   description: string;
   category: AppCategory;
   file_format: FileFormat;
@@ -57,6 +59,9 @@ export interface AppItem {
   file_size: string;
   file_size_bytes: number;
   version: string;
+  version_code: number;
+  min_supported_version_code: number;
+  force_update: boolean;
   sha256: string;
   icon_url: string;
   icon_storage_path: string | null;
@@ -82,6 +87,7 @@ export interface AppVersion {
   id: string;
   app_id: string;
   version: string;
+  version_code: number;
   changelog: string;
   file_size: string | null;
   sha256: string | null;
@@ -150,8 +156,10 @@ export interface SiteSettings {
 
 export interface AppUpsertPayload {
   title: string;
-  slug: string | null;
+  slug: string;
   tagline: string;
+  short_description: string;
+  target_audience: string;
   description: string;
   category: AppCategory;
   file_format: FileFormat;
@@ -161,6 +169,9 @@ export interface AppUpsertPayload {
   file_size: string;
   file_size_bytes: number;
   version: string;
+  version_code: number;
+  min_supported_version_code: number;
+  force_update: boolean;
   sha256: string;
   icon_url: string;
   icon_storage_path: string | null;

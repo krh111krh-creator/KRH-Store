@@ -106,7 +106,7 @@ export const ShowcaseLayout: React.FC<LayoutProps> = ({ apps, onQuickDownload })
                     {hero.title}
                   </h2>
                   <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-white/80 sm:text-base">
-                    {hero.tagline || hero.description}
+                    {hero.short_description || hero.tagline || hero.description}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-white/75">
                     <StarRating
@@ -235,6 +235,10 @@ export const ShowcaseLayout: React.FC<LayoutProps> = ({ apps, onQuickDownload })
                         </div>
                       </div>
                     </div>
+
+                    <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-fg-secondary">
+                      {app.short_description || app.tagline || app.description}
+                    </p>
 
                     <div className="mt-4 flex items-center justify-between border-t border-subtle pt-3">
                       <span dir="ltr" className="inline-flex items-center gap-1 font-mono text-[11px] text-fg-muted">
