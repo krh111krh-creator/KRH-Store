@@ -27,7 +27,30 @@ function getEnv(key) {
   return (fromNetlify ?? process.env[key] ?? '').trim();
 }
 
-export default async (req) => {
+function extractSlug(req, context) {
+  const url = new URL(req.url);
+  const querySlug = url.searchParams.get('slug');
+  if (querySlug) {
+    return querySlug.trim();
+  }
+
+  if (context?.params?.slug && typeof context.params.slug === 'string') {
+    return context.params.slug.trim();
+  }
+
+  const pathMatch = url.pathname.match(/^\/api\/update\/([^/]+)\/?$/);
+  if (pathMatch && pathMatch[1]) {
+    try {
+      return decodeURIComponent(pathMatch[1]).trim();
+    } catch {
+      return '';
+    }
+  }
+
+  return '';
+}
+
+export default async (req, context) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: BASE_HEADERS });
   }
@@ -36,8 +59,7 @@ export default async (req) => {
     return jsonResponse({ error: 'Method not allowed' }, 405);
   }
 
-  const url = new URL(req.url);
-  const rawSlug = (url.searchParams.get('slug') ?? '').trim();
+  const rawSlug = extractSlug(req, context);
 
   if (!rawSlug || rawSlug.length > 120 || !SLUG_REGEX.test(rawSlug)) {
     return jsonResponse({ error: 'Invalid app slug' }, 400);
